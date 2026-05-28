@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#7a0d0d" />
+<title>ContaRoja — Contabilidad de tu negocio</title>
+<link rel="manifest" href="./manifest.json" />
+<link rel="icon" type="image/png" href="./icons/icon-512.png" />
+<link rel="apple-touch-icon" href="./icons/icon-512.png" />
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Pantalla 1: Configuración inicial de Firebase (solo primera vez) -->
+  <section id="setup" class="screen lock hidden">
+    <div class="lock-card wide">
+      <h1>Conectar a la nube</h1>
+      <p class="muted">Pega aquí la configuración de tu proyecto de Firebase para que tus datos se sincronicen entre dispositivos. Encuentra los pasos exactos en el <b>README</b>.</p>
+      <label class="lbl">API Key<input id="fbApiKey" type="text" placeholder="AIza..." /></label>
+      <label class="lbl">Auth Domain<input id="fbAuthDomain" type="text" placeholder="miapp.firebaseapp.com" /></label>
+      <label class="lbl">Project ID<input id="fbProjectId" type="text" placeholder="miapp" /></label>
+      <label class="lbl">App ID<input id="fbAppId" type="text" placeholder="1:123:web:abc" /></label>
+      <button id="saveFbBtn" class="btn primary block">Guardar y continuar</button>
+      <button id="skipFbBtn" class="btn ghost block">Usar solo en este dispositivo (sin nube)</button>
+      <p id="setupError" class="error hidden"></p>
+    </div>
+  </section>
+
+  <!-- Pantalla 2: Iniciar sesión / registro (cuando hay nube) -->
+  <section id="auth" class="screen lock hidden">
+    <div class="lock-card">
+      <img id="authLogo" class="lock-logo" src="./icons/icon-512.png" alt="Logo" />
+      <h1 id="authTitle">ContaRoja</h1>
+      <p class="muted" id="authSubtitle">Inicia sesión para sincronizar tus datos</p>
+      <input id="authEmail" type="email" placeholder="correo@ejemplo.com" autocomplete="email" />
+      <input id="authPass" type="password" placeholder="Contraseña (mín. 6)" autocomplete="current-password" />
+      <button id="authLoginBtn" class="btn primary block">Entrar</button>
+      <button id="authRegisterBtn" class="btn ghost block">Crear cuenta nueva</button>
+      <p id="authError" class="error hidden"></p>
+      <p class="hint">Usa el mismo correo en cualquier dispositivo para ver tus datos.</p>
+      <button id="resetFbBtn" class="btn link">Reconfigurar Firebase</button>
+    </div>
+  </section>
+
+  <!-- Pantalla 3: Bloqueo local (modo sin nube) -->
+  <section id="lock" class="screen lock hidden">
+    <div class="lock-card">
+      <img id="lockLogo" class="lock-logo" src="./icons/icon-512.png" alt="Logo" />
+      <h1 id="lockName">ContaRoja</h1>
+      <p class="muted">Introduce tu contraseña para continuar</p>
+      <input id="lockPass" type="password" placeholder="Contraseña" autocomplete="current-password" />
+      <button id="lockBtn" class="btn primary block">Entrar</button>
+      <p id="lockError" class="error hidden">Contraseña incorrecta</p>
+      <p class="hint">Por defecto: <b>1234</b></p>
+    </div>
+  </section>
+
+  <!-- App shell -->
+  <div id="app" class="app hidden">
+    <header class="topbar">
+      <div class="brand">
+        <img id="brandLogo" src="./icons/icon-512.png" alt="logo" />
+        <span id="brandName">ContaRoja</span>
+      </div>
+      <div class="status">
+        <span id="syncDot" class="dot" title="Estado de sincronización"></span>
+        <span id="syncTxt">—</span>
+        <button id="logoutBtn" class="btn ghost">Salir</button>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="dashboard">Resumen</button>
+      <button class="tab" data-tab="ventas">Ventas</button>
+      <button class="tab" data-tab="compras">Compras</button>
+      <button class="tab" data-tab="inventario">Inventario</button>
+      <button class="tab" data-tab="ajustes">Ajustes</button>
+    </nav>
+
+    <main>
+      <section id="tab-dashboard" class="panel active">
+        <h2>Resumen del negocio</h2>
+        <div class="cards">
+          <div class="card good"><span>Ingresos</span><b id="kpiIngresos">$0</b></div>
+          <div class="card bad"><span>Egresos</span><b id="kpiEgresos">$0</b></div>
+          <div class="card neutral"><span>Ganancia</span><b id="kpiGanancia">$0</b></div>
+          <div class="card neutral"><span>Productos</span><b id="kpiProductos">0</b></div>
+        </div>
+        <h3>Últimos movimientos</h3>
+        <div class="table-wrap">
+          <table id="tablaMovs">
+            <thead><tr><th>Fecha</th><th>Tipo</th><th>Concepto</th><th>Monto</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-ventas" class="panel">
+        <h2>Registrar venta</h2>
+        <form id="formVenta" class="form-grid">
+          <label>Producto<select id="vProducto" required></select></label>
+          <label>Cantidad<input id="vCantidad" type="number" min="1" value="1" required /></label>
+          <label>Precio unitario<input id="vPrecio" type="number" step="0.01" min="0" required /></label>
+          <label>Cliente<input id="vCliente" type="text" placeholder="Opcional" /></label>
+          <button class="btn primary">Guardar venta</button>
+        </form>
+        <h3>Ventas recientes</h3>
+        <div class="table-wrap">
+          <table id="tablaVentas">
+            <thead><tr><th>Fecha</th><th>Producto</th><th>Cant.</th><th>Total</th><th>Cliente</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-compras" class="panel">
+        <h2>Registrar compra</h2>
+        <form id="formCompra" class="form-grid">
+          <label>Producto<select id="cProducto" required></select></label>
+          <label>Cantidad<input id="cCantidad" type="number" min="1" value="1" required /></label>
+          <label>Costo unitario<input id="cCosto" type="number" step="0.01" min="0" required /></label>
+          <label>Proveedor<input id="cProveedor" type="text" placeholder="Opcional" /></label>
+          <button class="btn primary">Guardar compra</button>
+        </form>
+        <h3>Compras recientes</h3>
+        <div class="table-wrap">
+          <table id="tablaCompras">
+            <thead><tr><th>Fecha</th><th>Producto</th><th>Cant.</th><th>Total</th><th>Proveedor</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-inventario" class="panel">
+        <h2>Productos</h2>
+        <form id="formProducto" class="form-grid">
+          <label>Nombre<input id="pNombre" type="text" required /></label>
+          <label>Categoría
+            <select id="pCategoria">
+              <option>Electrónicos</option>
+              <option>Primera necesidad</option>
+              <option>Otros</option>
+            </select>
+          </label>
+          <label>Stock inicial<input id="pStock" type="number" min="0" value="0" /></label>
+          <button class="btn primary">Añadir producto</button>
+        </form>
+        <h3>Inventario actual</h3>
+        <div class="table-wrap">
+          <table id="tablaProductos">
+            <thead><tr><th>Producto</th><th>Categoría</th><th>Stock</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-ajustes" class="panel">
+        <h2>Ajustes del negocio</h2>
+        <div class="settings">
+          <div class="setting">
+            <label>Nombre del negocio</label>
+            <input id="setName" type="text" />
+            <button id="saveName" class="btn primary">Guardar</button>
+          </div>
+          <div class="setting">
+            <label>Logo (PNG/JPG, máx 200 KB recomendado)</label>
+            <input id="setLogo" type="file" accept="image/*" />
+            <button id="resetLogo" class="btn ghost">Restablecer</button>
+          </div>
+          <div class="setting" id="passSetting">
+            <label>Cambiar contraseña</label>
+            <input id="oldPass" type="password" placeholder="Contraseña actual" />
+            <input id="newPass" type="password" placeholder="Nueva contraseña" />
+            <button id="savePass" class="btn primary">Actualizar</button>
+            <p id="passMsg" class="muted"></p>
+          </div>
+          <div class="setting">
+            <label>Sincronización en la nube</label>
+            <p class="muted" id="cloudInfo">Estado: —</p>
+            <button id="resetFbBtn2" class="btn ghost">Reconfigurar Firebase</button>
+            <button id="disconnectBtn" class="btn ghost">Desconectar nube</button>
+          </div>
+          <div class="setting danger">
+            <label>Datos</label>
+            <button id="exportData" class="btn ghost">Exportar (JSON)</button>
+            <button id="importBtn" class="btn ghost">Importar</button>
+            <input id="importFile" type="file" accept="application/json" hidden />
+            <button id="wipeData" class="btn danger">Borrar todo</button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="foot">ContaRoja · funciona sin conexión · sincronización en la nube con Firebase</footer>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
